@@ -2,7 +2,6 @@ import { useRef, useEffect, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useMouseParallax } from '../hooks/useMouseParallax'
-import { useLenis } from '../hooks/useLenis'
 import CylinderLabel from '../components/CylinderLabel'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -25,9 +24,8 @@ export default function Home() {
   const logoRef = useRef<HTMLImageElement>(null)
   const turntableRef = useRef<HTMLImageElement>(null)
   
-  // 🌟 1. 新增：为所有 6 个瓶子分别创建 Ref
   const bottleRef0 = useRef<HTMLDivElement>(null)
-  const bottleRef1 = useRef<HTMLDivElement>(null) // center
+  const bottleRef1 = useRef<HTMLDivElement>(null)
   const bottleRef2 = useRef<HTMLDivElement>(null)
   const bottleRef3 = useRef<HTMLDivElement>(null)
   const bottleRef4 = useRef<HTMLDivElement>(null)
@@ -35,9 +33,6 @@ export default function Home() {
 
   const [isEntered, setIsEntered] = useState(false)
 
-  useLenis()
-
-  // 🌟 2. 把左侧的 3 个和右侧的 2 个（总共 5 个）全部作为 sideBottles 传进去
   useMouseParallax({
     turntable: turntableRef,
     centerBottle: bottleRef1, 
@@ -58,6 +53,11 @@ export default function Home() {
   }, [isEntered])
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      ScrollTrigger.refresh();
+      console.log("滚轮触发区高度:", document.body.scrollHeight); // 方便你在控制台确认高度是否撑开
+    }, 500);
+
     const ctx = gsap.context(() => {
       const bottles = gsap.utils.toArray<HTMLElement>('.bottle-item')
       
@@ -66,9 +66,9 @@ export default function Home() {
           trigger: scrollAreaRef.current,
           start: 'top top',
           end: `+=${SCROLL_DISTANCE}`,
-          pin: pinRef.current,
           scrub: 1,
-          markers: false, 
+          invalidateOnRefresh: true,
+          pinSpacing: false, 
         }
       })
 
@@ -80,7 +80,6 @@ export default function Home() {
 
         bottles.forEach((bottle, index) => {
           let offset = index - currentCenterIndex
-          
           if (offset > 2.5) offset -= 6
           if (offset < -2.5) offset += 6
 
@@ -102,11 +101,7 @@ export default function Home() {
           }
 
           tl.to(bottle, {
-            x,
-            scale,
-            rotate,
-            opacity,
-            zIndex,
+            x, scale, rotate, opacity, zIndex,
             duration: 1,
             ease: 'power2.inOut',
           }, step)
@@ -114,16 +109,34 @@ export default function Home() {
       }
     }, pinRef)
 
-    return () => ctx.revert()
+    return () => {
+      clearTimeout(timer)
+      ctx.revert()
+    }
   }, [])
 
   return (
-    <div ref={scrollAreaRef} style={{ position: 'relative', width: '100vw', height: `calc(100vh + ${SCROLL_DISTANCE}px)` }}>
+    // 🚀 终极暴力撑开法：用 paddingBottom 代替 height 计算
+    <div 
+      ref={scrollAreaRef} 
+      style={{ 
+        position: 'relative', 
+        width: '100vw', 
+        height: '100vh',
+        paddingBottom: `${SCROLL_DISTANCE}px`, // 🚀 强行增加底部内边距撑开滚动条
+        boxSizing: 'content-box' 
+      }}
+    >
       <div 
         ref={pinRef}
         style={{ 
-          position: 'relative', top: 0, left: 0, width: '100vw', height: '100vh', 
-          backgroundColor: '#FDF3EA', overflow: 'hidden', fontFamily: 'sans-serif' 
+          position: 'fixed', 
+          top: 0, 
+          left: 0, 
+          width: '100vw', 
+          height: '100vh', 
+          backgroundColor: '#FDF3EA', 
+          fontFamily: 'sans-serif' 
         }}
       >
         <header style={{ position: 'absolute', top: 0, left: 0, width: '100%', padding: '20px 40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', zIndex: 10, boxSizing: 'border-box' }}>
@@ -165,7 +178,6 @@ export default function Home() {
               initialScale = 0.5; initialOpacity = 0;
             }
 
-            // 🌟 3. 根据 index 动态分配 Ref
             const refs = [bottleRef0, bottleRef1, bottleRef2, bottleRef3, bottleRef4, bottleRef5]
             const currentRef = refs[index]
 
@@ -181,7 +193,7 @@ export default function Home() {
                 }}
               >
                 <div 
-                  ref={currentRef} // 🌟 4. 绑定对应的 Ref
+                  ref={currentRef}
                   style={{ position: 'relative', width: '360px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}
                 >
                   <img 
@@ -198,7 +210,6 @@ export default function Home() {
                     zIndex: 2,
                     pointerEvents: 'none'
                   }}>
-                    {/* 🌟 5. 清理了不需要的 segments 和 radius */}
                     <CylinderLabel 
                       labelSrc={product.label} 
                       width={370} 
